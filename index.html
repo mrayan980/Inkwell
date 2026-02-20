@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inkwell — Your Notes</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d1117; --surface:#161c27; --surface2:#1e2736; --border:#2a3448;
+  --accent:#d4a84b; --accent2:#e8c97a; --text:#e8e0d0;
+  --text-muted:#7a8499; --text-dim:#4a566a; --danger:#c0392b;
+  --success:#27ae60; --canvas-bg:#f5f0e8;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:999; opacity:0.6;
+}
+
+/* HEADER */
+header { padding:24px 32px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:rgba(13,17,23,0.9); backdrop-filter:blur(12px); z-index:100; }
+.logo { font-family:'Playfair Display',serif; font-size:1.8rem; color:var(--accent); letter-spacing:-0.5px; display:flex; align-items:center; gap:10px; }
+.logo-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+.note-count { font-size:0.8rem; color:var(--text-muted); font-weight:300; letter-spacing:1px; text-transform:uppercase; }
+
+/* MAIN */
+main { padding:40px 32px; max-width:1280px; margin:0 auto; }
+.controls { display:flex; gap:16px; margin-bottom:40px; align-items:center; flex-wrap:wrap; }
+.search-wrap { position:relative; flex:1; min-width:200px; }
+.search-icon { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--text-dim); font-size:1rem; }
+input[type="text"] { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 16px 12px 40px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.9rem; outline:none; transition:border-color .2s,box-shadow .2s; }
+input[type="text"]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(212,168,75,.1); }
+input[type="text"]::placeholder { color:var(--text-dim); }
+.btn-new { background:var(--accent); color:#0d1117; border:none; border-radius:12px; padding:12px 24px; font-family:'DM Sans',sans-serif; font-size:0.9rem; font-weight:500; cursor:pointer; transition:background .2s,transform .15s,box-shadow .2s; white-space:nowrap; display:flex; align-items:center; gap:8px; }
+.btn-new:hover { background:var(--accent2); transform:translateY(-1px); box-shadow:0 6px 20px rgba(212,168,75,.25); }
+.btn-new:active { transform:translateY(0); }
+
+/* EMPTY + GRID */
+.empty { text-align:center; padding:100px 20px; animation:fadeIn .5s ease; }
+.empty-icon { font-size:4rem; margin-bottom:20px; opacity:.3; }
+.empty h2 { font-family:'Playfair Display',serif; font-size:1.8rem; color:var(--text-muted); margin-bottom:8px; }
+.empty p { color:var(--text-dim); font-size:.95rem; }
+.notes-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:20px; animation:fadeIn .4s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.note-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px; cursor:pointer; transition:border-color .2s,transform .2s,box-shadow .2s; position:relative; overflow:hidden; animation:cardIn .4s ease both; }
+@keyframes cardIn { from{opacity:0;transform:scale(.95) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
+.note-card:hover { border-color:var(--accent); transform:translateY(-3px); box-shadow:0 12px 32px rgba(0,0,0,.4); }
+.note-card::before { content:''; position:absolute; top:0;left:0;right:0; height:3px; background:linear-gradient(90deg,var(--accent),transparent); opacity:0; transition:opacity .2s; }
+.note-card:hover::before { opacity:1; }
+.card-type { display:inline-flex; align-items:center; gap:5px; font-size:0.7rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--accent); margin-bottom:10px; font-weight:500; }
+.card-title { font-family:'Playfair Display',serif; font-size:1.15rem; margin-bottom:8px; color:var(--text); line-height:1.4; overflow:hidden; display:-webkit-box; line-clamp:none; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.card-preview { font-size:0.85rem; color:var(--text-muted); line-height:1.6; overflow:hidden; display:-webkit-box; line-clamp:none; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+.card-preview img { width:100%; height:120px; object-fit:cover; border-radius:8px; border:1px solid var(--border); }
+.card-footer { display:flex; justify-content:space-between; align-items:center; margin-top:16px; padding-top:12px; border-top:1px solid var(--border); }
+.card-date { font-size:0.75rem; color:var(--text-dim); }
+.card-actions { display:flex; gap:6px; opacity:0; transition:opacity .2s; }
+.note-card:hover .card-actions { opacity:1; }
+.btn-icon { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:5px 8px; cursor:pointer; color:var(--text-muted); font-size:0.8rem; transition:all .2s; }
+.btn-icon:hover { color:var(--text); border-color:var(--text-muted); }
+.btn-icon.delete:hover { color:var(--danger); border-color:var(--danger); }
+
+/* OVERLAYS */
+.overlay { position:fixed; inset:0; background:rgba(0,0,0,.75); backdrop-filter:blur(6px); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; animation:fadeOverlay .2s ease; }
+@keyframes fadeOverlay { from{opacity:0} to{opacity:1} }
+.overlay.hidden { display:none; }
+@keyframes modalIn { from{opacity:0;transform:scale(.85) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+
+/* BUTTONS */
+.btn-cancel { background:transparent; border:1px solid var(--border); border-radius:10px; padding:9px 18px; color:var(--text-muted); font-family:'DM Sans',sans-serif; font-size:0.85rem; cursor:pointer; transition:all .2s; }
+.btn-cancel:hover { color:var(--text); border-color:var(--text-muted); }
+.btn-save { background:var(--accent); color:#0d1117; border:none; border-radius:10px; padding:9px 18px; font-family:'DM Sans',sans-serif; font-weight:500; font-size:0.85rem; cursor:pointer; transition:all .2s; }
+.btn-save:hover { background:var(--accent2); }
+
+/* TOAST */
+#toast { position:fixed; bottom:28px; right:28px; background:var(--surface); border:1px solid var(--accent); color:var(--accent); border-radius:10px; padding:10px 18px; font-size:0.85rem; font-weight:500; z-index:9999; opacity:0; transform:translateY(8px); transition:opacity .25s,transform .25s; pointer-events:none; }
+#toast.show { opacity:1; transform:translateY(0); }
+
+/* MIXED EDITOR */
+.editor-modal { background:var(--surface); border:1px solid var(--border); border-radius:20px; width:100%; max-width:920px; max-height:92vh; display:flex; flex-direction:column; animation:modalIn .3s cubic-bezier(.34,1.56,.64,1); }
+.editor-header { display:flex; align-items:center; justify-content:space-between; padding:18px 24px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--surface); z-index:10; border-radius:20px 20px 0 0; }
+.editor-header h3 { font-family:'Playfair Display',serif; font-size:1.2rem; color:var(--accent); }
+.editor-actions { display:flex; gap:10px; }
+.editor-body { padding:22px; flex:1; overflow-y:auto; }
+.title-input { width:100%; background:transparent; border:none; border-bottom:1px solid var(--border); padding:10px 0; margin-bottom:20px; color:var(--text); font-family:'Playfair Display',serif; font-size:1.5rem; outline:none; transition:border-color .2s; }
+.title-input:focus { border-bottom-color:var(--accent); }
+.title-input::placeholder { color:var(--text-dim); }
+
+/* BLOCKS */
+.block-container { margin-bottom:16px; position:relative; }
+.block-container:hover .block-delete { opacity:1; }
+.block-delete { position:absolute; top:8px; right:8px; background:var(--danger); color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:0.75rem; cursor:pointer; opacity:0; transition:opacity .2s; z-index:5; }
+.block-delete:hover { opacity:1!important; }
+
+/* TEXT BLOCK */
+.text-block { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px; }
+.toolbar { display:flex; gap:3px; margin-bottom:8px; flex-wrap:wrap; padding:6px; background:var(--surface); border-radius:8px; border:1px solid var(--border); align-items:center; }
+.toolbar-btn { background:transparent; border:none; border-radius:5px; padding:4px 7px; color:var(--text-muted); cursor:pointer; font-size:0.78rem; font-family:'DM Sans',sans-serif; transition:all .15s; white-space:nowrap; line-height:1; }
+.toolbar-btn:hover { background:var(--border); color:var(--text); }
+.toolbar-btn.active { background:var(--accent); color:#0d1117; }
+.toolbar-sep { width:1px; background:var(--border); margin:2px 2px; align-self:stretch; flex-shrink:0; }
+.toolbar input[type="color"] { width:22px; height:22px; border:2px solid var(--border); border-radius:4px; padding:1px; background:transparent; cursor:pointer; flex-shrink:0; }
+.toolbar select { background:var(--surface2); border:1px solid var(--border); border-radius:5px; padding:3px 4px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.75rem; outline:none; cursor:pointer; }
+.toolbar label { font-size:0.7rem; color:var(--text-dim); }
+.text-content { width:100%; min-height:80px; background:transparent; border:1px solid var(--border); border-radius:8px; padding:10px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.9rem; line-height:1.7; outline:none; transition:border-color .2s; }
+.text-content:focus { border-color:var(--accent); }
+.text-content:empty::before { content:attr(data-placeholder); color:var(--text-dim); pointer-events:none; }
+.text-content input[type="checkbox"] { accent-color:var(--accent); margin-right:6px; cursor:pointer; }
+
+/* DRAW BLOCK */
+.draw-block { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px; }
+.draw-tools { display:flex; gap:4px; padding:6px; background:var(--surface); border-radius:8px; border:1px solid var(--border); flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+.draw-tool-label { font-size:0.68rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.8px; margin-right:2px; }
+.tool-btn { background:var(--border); border:1.5px solid transparent; border-radius:6px; padding:4px 8px; color:var(--text); cursor:pointer; font-size:0.75rem; transition:all .15s; white-space:nowrap; }
+.tool-btn:hover,.tool-btn.active { background:var(--accent); color:#0d1117; border-color:var(--accent); }
+input[type="color"].draw-color { width:28px; height:28px; border:2px solid var(--border); border-radius:6px; padding:2px; background:transparent; cursor:pointer; }
+input[type="range"].draw-range { accent-color:var(--accent); width:60px; cursor:pointer; }
+.canvas-container { position:relative; background:var(--canvas-bg); border-radius:8px; display:inline-block; }
+.canvas-container canvas { display:block; cursor:crosshair; touch-action:none; }
+.canvas-text-input { position:absolute; display:none; background:rgba(245,240,232,0.95); border:2px dashed var(--accent); border-radius:4px; padding:4px 6px; font-family:'DM Sans',sans-serif; font-size:14px; color:#1a1a2e; outline:none; min-width:60px; max-width:250px; z-index:10; resize:none; overflow:hidden; }
+.size-selector { margin-top:8px; display:flex; gap:6px; align-items:center; }
+.size-selector select { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:4px 6px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.75rem; outline:none; cursor:pointer; }
+
+/* ADD BLOCK */
+.add-block { display:flex; gap:8px; justify-content:center; margin:16px 0; }
+.add-block-btn { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 16px; color:var(--text); cursor:pointer; font-family:'DM Sans',sans-serif; font-size:0.85rem; transition:all .2s; display:flex; align-items:center; gap:6px; }
+.add-block-btn:hover { background:var(--border); border-color:var(--accent); transform:translateY(-1px); }
+
+/* CONFIRM */
+.confirm-modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:32px; max-width:360px; width:100%; text-align:center; animation:modalIn .3s cubic-bezier(.34,1.56,.64,1); }
+.confirm-modal h3 { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:10px; }
+.confirm-modal p { color:var(--text-muted); font-size:0.9rem; margin-bottom:24px; }
+.confirm-btns { display:flex; gap:12px; justify-content:center; }
+.btn-danger { background:var(--danger); color:#fff; border:none; border-radius:10px; padding:10px 24px; font-family:'DM Sans',sans-serif; font-weight:500; cursor:pointer; transition:opacity .2s; }
+.btn-danger:hover { opacity:0.85; }
+
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+@media(max-width:620px) {
+  header { padding:14px 16px; }
+  main { padding:20px 14px; }
+  .logo { font-size:1.4rem; }
+  .toolbar-btn { padding:3px 5px; font-size:0.7rem; }
+  .add-block { flex-direction:column; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>Inkwell</div>
+  <span class="note-count" id="noteCount">0 notes</span>
+</header>
+
+<main>
+  <div class="controls">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search your notes…">
+    </div>
+    <button class="btn-new" onclick="openEditor()"><span>＋</span> New Note</button>
+  </div>
+  <div id="notesGrid" class="notes-grid" style="display:none;"></div>
+  <div id="emptyState" class="empty">
+    <div class="empty-icon">🪶</div>
+    <h2>No notes yet</h2>
+    <p>Click "New Note" to create a mixed note with text and drawings.</p>
+  </div>
+</main>
+
+<div id="toast">✓ Saved</div>
+
+<!-- EDITOR -->
+<div class="overlay hidden" id="editorOverlay" onclick="if(event.target===this)closeEditor()">
+  <div class="editor-modal" onclick="event.stopPropagation()">
+    <div class="editor-header">
+      <h3>📝 Note</h3>
+      <div class="editor-actions">
+        <button class="btn-cancel" onclick="closeEditor()">Close</button>
+        <button class="btn-save" onclick="saveNote()">Save Note</button>
+      </div>
+    </div>
+    <div class="editor-body" id="editorBody">
+      <input type="text" class="title-input" id="noteTitle" placeholder="Note title…">
+      <div id="blocksContainer"></div>
+      <div class="add-block">
+        <button class="add-block-btn" onclick="addBlock('text')">＋ Text</button>
+        <button class="add-block-btn" onclick="addBlock('draw')">＋ Drawing</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM -->
+<div class="overlay hidden" id="confirmOverlay" onclick="if(event.target===this)closeConfirm()">
+  <div class="confirm-modal">
+    <h3>Delete Note?</h3>
+    <p>This action cannot be undone.</p>
+    <div class="confirm-btns">
+      <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═════════════════════════════════════════════════════════
+//  STATE
+// ═════════════════════════════════════════════════════════
+let notes = JSON.parse(localStorage.getItem('inkwell_notes') || '[]');
+let editingNoteId = null;
+let deleteNoteId = null;
+let currentNote = null; // editing buffer
+
+// Canvas states per block
+let canvasStates = {}; // { blockId: { canvas, ctx, history, histIdx, drawing, tool, ... } }
+
+// ═════════════════════════════════════════════════════════
+//  HELPERS
+// ═════════════════════════════════════════════════════════
+function saveToStorage() { localStorage.setItem('inkwell_notes', JSON.stringify(notes)); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg || '✓ Saved';
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function stripTags(html) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  return d.textContent || d.innerText || '';
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═════════════════════════════════════════════════════════
+//  DASHBOARD
+// ═════════════════════════════════════════════════════════
+function renderNotes() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const f = notes.filter(n => {
+    const titleMatch = n.title.toLowerCase().includes(q);
+    const contentMatch = (n.blocks || []).some(b => {
+      if (b.type === 'text') return (b.content || '').toLowerCase().includes(q);
+      return false;
+    });
+    return titleMatch || contentMatch;
+  });
+  const grid = document.getElementById('notesGrid');
+  const empty = document.getElementById('emptyState');
+  document.getElementById('noteCount').textContent = `${notes.length} ${notes.length===1?'note':'notes'}`;
+
+  if (!f.length) {
+    grid.innerHTML=''; grid.style.display='none';
+    empty.style.display='block'; return;
+  }
+  empty.style.display='none'; grid.style.display='grid';
+
+  grid.innerHTML = f.map((n,i) => {
+    const delay = Math.min(i*0.05, 0.4);
+    // Preview: show first draw image or first text snippet
+    let prev = '';
+    const firstDraw = (n.blocks||[]).find(b => b.type === 'draw');
+    const firstText = (n.blocks||[]).find(b => b.type === 'text');
+    if (firstDraw) prev = `<img src="${firstDraw.imageData}" alt="preview">`;
+    if (firstText && !prev) prev = `<span>${escHtml(stripTags(firstText.content||'').slice(0,160)) || '<em>No content</em>'}</span>`;
+    if (!prev) prev = '<em>Empty note</em>';
+
+    const blockCount = (n.blocks||[]).length;
+    return `<div class="note-card" style="animation-delay:${delay}s" onclick="viewNote('${n.id}')">
+      <div class="card-type">📝 Mixed · ${blockCount} block${blockCount!==1?'s':''}</div>
+      <div class="card-title">${escHtml(n.title||'Untitled')}</div>
+      <div class="card-preview">${prev}</div>
+      <div class="card-footer">
+        <span class="card-date">${new Date(n.updatedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</span>
+        <div class="card-actions" onclick="event.stopPropagation()">
+          <button class="btn-icon delete" onclick="askDelete('${n.id}')">🗑</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═════════════════════════════════════════════════════════
+//  EDITOR — OPEN / CLOSE
+// ═════════════════════════════════════════════════════════
+function openEditor(noteId = null) {
+  editingNoteId = noteId;
+  canvasStates = {};
+
+  if (noteId) {
+    const note = notes.find(n => n.id === noteId);
+    if (!note) return;
+    // Backward compat: convert old text/draw notes to mixed
+    if (!note.blocks) {
+      if (note.type === 'text') {
+        note.blocks = [{ id: genId(), type: 'text', content: note.content || '' }];
+      } else if (note.type === 'draw') {
+        note.blocks = [{ id: genId(), type: 'draw', imageData: note.imageData || '', width: 400, height: 300 }];
+      } else {
+        note.blocks = [];
+      }
+      delete note.content;
+      delete note.imageData;
+      delete note.type;
+    }
+    currentNote = JSON.parse(JSON.stringify(note));
+  } else {
+    // New note
+    currentNote = {
+      id: genId(),
+      title: '',
+      blocks: [{ id: genId(), type: 'text', content: '' }],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+  }
+
+  document.getElementById('noteTitle').value = currentNote.title;
+  renderBlocks();
+  document.getElementById('editorOverlay').classList.remove('hidden');
+  setTimeout(() => document.getElementById('noteTitle').focus(), 80);
+}
+
+function closeEditor() {
+  document.getElementById('editorOverlay').classList.add('hidden');
+  currentNote = null;
+  editingNoteId = null;
+  canvasStates = {};
+}
+
+function viewNote(id) { openEditor(id); }
+
+// ═════════════════════════════════════════════════════════
+//  BLOCKS — RENDER
+// ═════════════════════════════════════════════════════════
+function genId() { return 'b' + Date.now() + '_' + Math.random().toString(36).slice(2,9); }
+
+function renderBlocks() {
+  const container = document.getElementById('blocksContainer');
+  container.innerHTML = '';
+  (currentNote.blocks || []).forEach((block, idx) => {
+    const blockDiv = document.createElement('div');
+    blockDiv.className = 'block-container';
+    blockDiv.innerHTML = `<button class="block-delete" onclick="deleteBlock('${block.id}')">✕ Delete</button>`;
+
+    if (block.type === 'text') {
+      blockDiv.innerHTML += renderTextBlock(block, idx);
+    } else if (block.type === 'draw') {
+      blockDiv.innerHTML += renderDrawBlock(block, idx);
+    }
+    container.appendChild(blockDiv);
+
+    // Initialize canvas if draw block
+    if (block.type === 'draw') {
+      setTimeout(() => initCanvas(block.id), 50);
+    }
+  });
+}
+
+function renderTextBlock(block, idx) {
+  const bid = block.id;
+  return `
+  <div class="text-block">
+    <div class="toolbar">
+      <button class="toolbar-btn" onclick="fmt('${bid}','bold')" title="Bold"><b>B</b></button>
+      <button class="toolbar-btn" onclick="fmt('${bid}','italic')" title="Italic"><i>I</i></button>
+      <button class="toolbar-btn" onclick="fmt('${bid}','underline')" title="Underline"><u>U</u></button>
+      <button class="toolbar-btn" onclick="fmt('${bid}','strikeThrough')" title="Strike"><s>S</s></button>
+      <div class="toolbar-sep"></div>
+      <select onchange="applySize('${bid}',this.value)" title="Size">
+        <option value="">Size</option>
+        <option value="1">Small</option>
+        <option value="3">Normal</option>
+        <option value="5">Large</option>
+        <option value="7">Heading</option>
+      </select>
+      <div class="toolbar-sep"></div>
+      <label>A</label>
+      <input type="color" value="#e8e0d0" onchange="fmt('${bid}','foreColor',this.value)">
+      <label>H</label>
+      <input type="color" value="#d4a84b" onchange="fmt('${bid}','hiliteColor',this.value)">
+      <div class="toolbar-sep"></div>
+      <button class="toolbar-btn" onclick="fmt('${bid}','insertUnorderedList')">• List</button>
+      <button class="toolbar-btn" onclick="fmt('${bid}','insertOrderedList')">1. List</button>
+      <button class="toolbar-btn" onclick="insertCheck('${bid}')">☑ Check</button>
+    </div>
+    <div class="text-content" id="text_${bid}" contenteditable="true" data-placeholder="Type your text…" oninput="updateBlockContent('${bid}')">${block.content || ''}</div>
+  </div>`;
+}
+
+function renderDrawBlock(block, idx) {
+  const bid = block.id;
+  const w = block.width || 400;
+  const h = block.height || 300;
+  return `
+  <div class="draw-block">
+    <div class="draw-tools">
+      <span class="draw-tool-label">Tool</span>
+      <button class="tool-btn active" id="tb_${bid}_pen" onclick="setTool('${bid}','pen')">✏️ Pen</button>
+      <button class="tool-btn" id="tb_${bid}_line" onclick="setTool('${bid}','line')">╱ Line</button>
+      <button class="tool-btn" id="tb_${bid}_rect" onclick="setTool('${bid}','rect')">▭ Rect</button>
+      <button class="tool-btn" id="tb_${bid}_circle" onclick="setTool('${bid}','circle')">○ Circle</button>
+      <button class="tool-btn" id="tb_${bid}_text" onclick="setTool('${bid}','text')">T</button>
+      <button class="tool-btn" id="tb_${bid}_eraser" onclick="setTool('${bid}','eraser')">🧹 Erase</button>
+      <div class="toolbar-sep"></div>
+      <input type="color" class="draw-color" id="col_${bid}" value="#1a1a2e" title="Color">
+      <span class="draw-tool-label">Size</span>
+      <input type="range" class="draw-range" id="sz_${bid}" min="1" max="30" value="3">
+      <div class="toolbar-sep"></div>
+      <button class="tool-btn" onclick="undoCanvas('${bid}')">↩ Undo</button>
+      <button class="tool-btn" onclick="clearCanvas('${bid}')">🗑 Clear</button>
+    </div>
+    <div class="size-selector">
+      <label style="font-size:0.75rem;color:var(--text-dim);">Canvas Size:</label>
+      <select onchange="resizeCanvas('${bid}',this.value)">
+        <option value="400x300" ${w===400&&h===300?'selected':''}>Small (400×300)</option>
+        <option value="600x400" ${w===600&&h===400?'selected':''}>Medium (600×400)</option>
+        <option value="800x600" ${w===800&&h===600?'selected':''}>Large (800×600)</option>
+      </select>
+    </div>
+    <div class="canvas-container" id="cc_${bid}">
+      <canvas id="canvas_${bid}" width="${w}" height="${h}"></canvas>
+      <textarea class="canvas-text-input" id="ti_${bid}" rows="1" placeholder="Type…"></textarea>
+    </div>
+  </div>`;
+}
+
+// ═════════════════════════════════════════════════════════
+//  BLOCKS — ADD / DELETE
+// ═════════════════════════════════════════════════════════
+function addBlock(type) {
+  const newBlock = { id: genId(), type };
+  if (type === 'text') {
+    newBlock.content = '';
+  } else if (type === 'draw') {
+    newBlock.imageData = '';
+    newBlock.width = 400;
+    newBlock.height = 300;
+  }
+  currentNote.blocks.push(newBlock);
+  renderBlocks();
+}
+
+function deleteBlock(bid) {
+  currentNote.blocks = currentNote.blocks.filter(b => b.id !== bid);
+  delete canvasStates[bid];
+  renderBlocks();
+}
+
+// ═════════════════════════════════════════════════════════
+//  TEXT BLOCKS — FORMATTING
+// ═════════════════════════════════════════════════════════
+function fmt(bid, cmd, val) {
+  const el = document.getElementById('text_' + bid);
+  if (!el) return;
+  el.focus();
+  if (val !== undefined) {
+    document.execCommand(cmd, false, val);
+  } else {
+    document.execCommand(cmd, false, null);
+  }
+}
+function applySize(bid, v) {
+  if (!v) return;
+  fmt(bid, 'fontSize', v);
+  setTimeout(() => {
+    const sel = document.querySelector(`select[onchange*="${bid}"]`);
+    if (sel) sel.value = '';
+  }, 50);
+}
+function insertCheck(bid) {
+  const el = document.getElementById('text_' + bid);
+  if (!el) return;
+  el.focus();
+  const id = 'c' + Date.now();
+  document.execCommand('insertHTML', false,
+    `<div><input type="checkbox" id="${id}"><label for="${id}">&nbsp;</label></div>`);
+}
+function updateBlockContent(bid) {
+  const el = document.getElementById('text_' + bid);
+  if (!el) return;
+  const block = currentNote.blocks.find(b => b.id === bid);
+  if (block) block.content = el.innerHTML;
+}
+
+// ═════════════════════════════════════════════════════════
+//  DRAW BLOCKS — CANVAS INIT
+// ═════════════════════════════════════════════════════════
+function initCanvas(bid) {
+  const cvs = document.getElementById('canvas_' + bid);
+  if (!cvs) return;
+  const ctx = cvs.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+
+  // Set internal resolution = displayed size × DPR
+  const dispW = parseInt(cvs.getAttribute('width'));
+  const dispH = parseInt(cvs.getAttribute('height'));
+  cvs.width = dispW * dpr;
+  cvs.height = dispH * dpr;
+  cvs.style.width = dispW + 'px';
+  cvs.style.height = dispH + 'px';
+
+  ctx.fillStyle = '#f5f0e8';
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+  // Load existing image if any
+  const block = currentNote.blocks.find(b => b.id === bid);
+  if (block && block.imageData) {
+    const img = new Image();
+    img.onload = () => ctx.drawImage(img, 0, 0, cvs.width, cvs.height);
+    img.src = block.imageData;
+  }
+
+  canvasStates[bid] = {
+    canvas: cvs, ctx, dpr, dispW, dispH,
+    drawing: false, tool: 'pen',
+    startPt: null, snapShot: null,
+    history: [], histIdx: -1,
+    txtPos: { x: 0, y: 0 }
+  };
+  saveHistory(bid);
+
+  cvs.onmousedown = e => startDraw(bid, e);
+  cvs.onmousemove = e => moveDraw(bid, e);
+  cvs.onmouseup = e => endDraw(bid, e);
+  cvs.onmouseleave = () => cancelShape(bid);
+
+  cvs.addEventListener('touchstart', e => { e.preventDefault(); startDraw(bid, e.touches[0]); }, { passive: false });
+  cvs.addEventListener('touchmove', e => { e.preventDefault(); moveDraw(bid, e.touches[0]); }, { passive: false });
+  cvs.addEventListener('touchend', e => { e.preventDefault(); endDraw(bid, e.changedTouches[0]||e.touches[0]); }, { passive: false });
+
+  // Text input events
+  const ti = document.getElementById('ti_' + bid);
+  if (ti) {
+    ti.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); stampText(bid); }
+      if (e.key === 'Escape') { ti.style.display = 'none'; }
+    });
+  }
+}
+
+function getPos(bid, e) {
+  const st = canvasStates[bid];
+  if (!st) return { x: 0, y: 0 };
+  const r = st.canvas.getBoundingClientRect();
+  const sx = st.canvas.width / r.width;
+  const sy = st.canvas.height / r.height;
+  return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
+}
+
+function setTool(bid, tool) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  st.tool = tool;
+  ['pen', 'line', 'rect', 'circle', 'text', 'eraser'].forEach(t => {
+    const btn = document.getElementById(`tb_${bid}_${t}`);
+    if (btn) btn.classList.toggle('active', t === tool);
+  });
+  st.canvas.style.cursor = tool === 'text' ? 'text' : 'crosshair';
+}
+
+// ═════════════════════════════════════════════════════════
+//  DRAW BLOCKS — DRAWING
+// ═════════════════════════════════════════════════════════
+function startDraw(bid, e) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  if (st.tool === 'text') { placeText(bid, e); return; }
+  st.drawing = true;
+  st.startPt = getPos(bid, e);
+  if (['line', 'rect', 'circle'].includes(st.tool)) {
+    st.snapShot = st.ctx.getImageData(0, 0, st.canvas.width, st.canvas.height);
+  } else {
+    st.ctx.beginPath();
+    st.ctx.moveTo(st.startPt.x, st.startPt.y);
+  }
+}
+
+function moveDraw(bid, e) {
+  const st = canvasStates[bid];
+  if (!st || !st.drawing) return;
+  const p = getPos(bid, e);
+  const sz = parseInt(document.getElementById('sz_' + bid).value) * st.dpr;
+  const col = document.getElementById('col_' + bid).value;
+  st.ctx.lineCap = 'round';
+  st.ctx.lineJoin = 'round';
+
+  if (st.tool === 'pen') {
+    st.ctx.globalAlpha = 1;
+    st.ctx.strokeStyle = col;
+    st.ctx.lineWidth = sz;
+    st.ctx.lineTo(p.x, p.y);
+    st.ctx.stroke();
+    st.ctx.beginPath();
+    st.ctx.moveTo(p.x, p.y);
+  } else if (st.tool === 'eraser') {
+    st.ctx.globalAlpha = 1;
+    st.ctx.strokeStyle = '#f5f0e8';
+    st.ctx.lineWidth = sz * 2;
+    st.ctx.lineTo(p.x, p.y);
+    st.ctx.stroke();
+    st.ctx.beginPath();
+    st.ctx.moveTo(p.x, p.y);
+  } else if (st.tool === 'line') {
+    st.ctx.putImageData(st.snapShot, 0, 0);
+    st.ctx.globalAlpha = 1;
+    st.ctx.strokeStyle = col;
+    st.ctx.lineWidth = sz;
+    st.ctx.beginPath();
+    st.ctx.moveTo(st.startPt.x, st.startPt.y);
+    st.ctx.lineTo(p.x, p.y);
+    st.ctx.stroke();
+  } else if (st.tool === 'rect') {
+    st.ctx.putImageData(st.snapShot, 0, 0);
+    st.ctx.globalAlpha = 1;
+    st.ctx.strokeStyle = col;
+    st.ctx.lineWidth = sz;
+    st.ctx.beginPath();
+    st.ctx.strokeRect(st.startPt.x, st.startPt.y, p.x - st.startPt.x, p.y - st.startPt.y);
+  } else if (st.tool === 'circle') {
+    st.ctx.putImageData(st.snapShot, 0, 0);
+    const rx = (p.x - st.startPt.x) / 2;
+    const ry = (p.y - st.startPt.y) / 2;
+    st.ctx.globalAlpha = 1;
+    st.ctx.strokeStyle = col;
+    st.ctx.lineWidth = sz;
+    st.ctx.beginPath();
+    st.ctx.ellipse(st.startPt.x + rx, st.startPt.y + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+    st.ctx.stroke();
+  }
+}
+
+function endDraw(bid, e) {
+  const st = canvasStates[bid];
+  if (!st || !st.drawing) return;
+  st.drawing = false;
+  st.snapShot = null;
+  st.ctx.globalAlpha = 1;
+  st.ctx.beginPath();
+  saveHistory(bid);
+  updateCanvasImageData(bid);
+}
+
+function cancelShape(bid) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  if (st.drawing && st.snapShot) st.ctx.putImageData(st.snapShot, 0, 0);
+  st.drawing = false;
+  st.snapShot = null;
+  st.ctx.globalAlpha = 1;
+}
+
+function placeText(bid, e) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  const rect = st.canvas.getBoundingClientRect();
+  const lx = e.clientX - rect.left;
+  const ly = e.clientY - rect.top;
+  st.txtPos = { x: lx * (st.canvas.width / rect.width), y: ly * (st.canvas.height / rect.height) };
+  const ti = document.getElementById('ti_' + bid);
+  if (!ti) return;
+  ti.style.display = 'block';
+  ti.style.left = lx + 'px';
+  ti.style.top = ly + 'px';
+  ti.value = '';
+  ti.focus();
+}
+
+function stampText(bid) {
+  const st = canvasStates[bid];
+  const ti = document.getElementById('ti_' + bid);
+  if (!st || !ti) return;
+  const txt = ti.value.trim();
+  if (txt) {
+    const col = document.getElementById('col_' + bid).value;
+    const sz = parseInt(document.getElementById('sz_' + bid).value);
+    st.ctx.globalAlpha = 1;
+    st.ctx.fillStyle = col;
+    st.ctx.font = `${(sz + 8) * st.dpr}px DM Sans, sans-serif`;
+    st.ctx.fillText(txt, st.txtPos.x, st.txtPos.y);
+    saveHistory(bid);
+    updateCanvasImageData(bid);
+  }
+  ti.style.display = 'none';
+  ti.value = '';
+}
+
+function saveHistory(bid) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  st.history = st.history.slice(0, st.histIdx + 1);
+  st.history.push(st.canvas.toDataURL());
+  st.histIdx++;
+  if (st.history.length > 30) { st.history.shift(); st.histIdx--; }
+}
+
+function undoCanvas(bid) {
+  const st = canvasStates[bid];
+  if (!st || st.histIdx <= 0) return;
+  st.histIdx--;
+  const img = new Image();
+  img.onload = () => {
+    st.ctx.drawImage(img, 0, 0, st.canvas.width, st.canvas.height);
+    updateCanvasImageData(bid);
+  };
+  img.src = st.history[st.histIdx];
+}
+
+function clearCanvas(bid) {
+  const st = canvasStates[bid];
+  if (!st) return;
+  st.ctx.fillStyle = '#f5f0e8';
+  st.ctx.fillRect(0, 0, st.canvas.width, st.canvas.height);
+  saveHistory(bid);
+  updateCanvasImageData(bid);
+}
+
+function resizeCanvas(bid, size) {
+  const [w, h] = size.split('x').map(Number);
+  const block = currentNote.blocks.find(b => b.id === bid);
+  if (!block) return;
+  block.width = w;
+  block.height = h;
+  // Save current state
+  const st = canvasStates[bid];
+  if (st) {
+    updateCanvasImageData(bid);
+  }
+  renderBlocks();
+}
+
+function updateCanvasImageData(bid) {
+  const st = canvasStates[bid];
+  const block = currentNote.blocks.find(b => b.id === bid);
+  if (st && block) {
+    block.imageData = st.canvas.toDataURL('image/png');
+  }
+}
+
+// ═════════════════════════════════════════════════════════
+//  SAVE NOTE
+// ═════════════════════════════════════════════════════════
+function saveNote() {
+  currentNote.title = document.getElementById('noteTitle').value.trim() || 'Untitled';
+  currentNote.updatedAt = Date.now();
+
+  // Update all text blocks
+  currentNote.blocks.forEach(block => {
+    if (block.type === 'text') {
+      const el = document.getElementById('text_' + block.id);
+      if (el) block.content = el.innerHTML;
+    } else if (block.type === 'draw') {
+      updateCanvasImageData(block.id);
+    }
+  });
+
+  if (editingNoteId) {
+    const idx = notes.findIndex(n => n.id === editingNoteId);
+    if (idx >= 0) notes[idx] = currentNote;
+    else notes.unshift(currentNote);
+  } else {
+    notes.unshift(currentNote);
+  }
+
+  saveToStorage();
+  renderNotes();
+  showToast('✓ Note saved');
+  closeEditor();
+}
+
+// ═════════════════════════════════════════════════════════
+//  DELETE
+// ═════════════════════════════════════════════════════════
+function askDelete(id) {
+  deleteNoteId = id;
+  document.getElementById('confirmOverlay').classList.remove('hidden');
+}
+function confirmDelete() {
+  notes = notes.filter(n => n.id !== deleteNoteId);
+  saveToStorage();
+  renderNotes();
+  closeConfirm();
+}
+function closeConfirm() {
+  document.getElementById('confirmOverlay').classList.add('hidden');
+  deleteNoteId = null;
+}
+
+// ═════════════════════════════════════════════════════════
+//  KEYBOARD
+// ═════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!document.getElementById('editorOverlay').classList.contains('hidden')) closeEditor();
+    if (!document.getElementById('confirmOverlay').classList.contains('hidden')) closeConfirm();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    if (!document.getElementById('editorOverlay').classList.contains('hidden')) {
+      e.preventDefault();
+      saveNote();
+    }
+  }
+});
+
+// ═════════════════════════════════════════════════════════
+//  INIT
+// ═════════════════════════════════════════════════════════
+document.getElementById('searchInput').addEventListener('input', renderNotes);
+renderNotes();
+</script>
+</body>
+</html>
